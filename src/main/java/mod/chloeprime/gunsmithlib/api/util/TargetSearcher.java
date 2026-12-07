@@ -7,6 +7,7 @@ import com.tacz.guns.util.HitboxHelper;
 import mod.chloeprime.gunsmithlib.common.gunpack_extension.gun.EnhancedGunData;
 import mod.chloeprime.gunsmithlib.common.gunpack_extension.shared.fire_control.FireControlAttributes;
 import mod.chloeprime.gunsmithlib.common.gunpack_extension.shared.fire_control.FireControlData;
+import mod.chloeprime.gunsmithlib.common.internal.TargetSearcherCache;
 import net.minecraft.core.Direction;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -79,6 +80,20 @@ public class TargetSearcher {
      * @param maxAngle 最大锁定角度，应该等于角范围的一半，且单位为弧度
      */
     public static Optional<SearchResult> search(LivingEntity shooter, double range, double maxAngle, float partialTicks) {
+        if (!TargetSearcherCache.isThreadSupported(Thread.currentThread())) {
+            return search0(shooter, range, maxAngle, partialTicks);
+        }
+        var cacheKey = new TargetSearcherCache.CacheKey(shooter, range, maxAngle, partialTicks);
+        var cacheMap = TargetSearcherCache.CACHE_MAP.get();
+        if (cacheMap.containsKey(cacheKey)) {
+            return Optional.ofNullable(cacheMap.get(cacheKey));
+        }
+        var result = search0(shooter, range, maxAngle, partialTicks).orElse(null);
+        cacheMap.put(cacheKey, result);
+        return Optional.ofNullable(result);
+    }
+
+    private static Optional<SearchResult> search0(LivingEntity shooter, double range, double maxAngle, float partialTicks) {
         var lookAngle = shooter.getViewVector(partialTicks);
         var muzzle = shooter.getEyePosition(partialTicks);
         var testAreaAabb = shooter.getBoundingBox().inflate(range + 2);

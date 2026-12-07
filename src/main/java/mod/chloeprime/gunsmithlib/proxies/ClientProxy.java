@@ -37,6 +37,13 @@ public class ClientProxy {
         return ClientProxyImpl.clientLevel();
     }
 
+    public static Optional<Thread> clientThread() {
+        if (DEDICATED_SERVER) {
+            return Optional.empty();
+        }
+        return ClientProxyImpl.clientThread();
+    }
+
     public static Optional<Entity> getEntityByUuid(Level level, UUID uuid) {
         if (level instanceof ServerLevel serverLevel) {
             return Optional.ofNullable(serverLevel.getEntity(uuid));

@@ -10,6 +10,7 @@
   "mixins": [
     "common.luaj.LuaJcClassloadingFixMixin",
     "common.luaj.bugfix.MixinJavaMember",
+    "common.minecraft.BlockableEventLoopAccessor",
     "common.minecraft.EntityAccessor",
     "common.minecraft.ItemCooldownsAccessor",
     "common.minecraft.LevelAccessor",
