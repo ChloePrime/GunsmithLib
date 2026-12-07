@@ -159,6 +159,7 @@ public class TargetSearcher {
 
     private static boolean hasLineOfSight(LivingEntity shooter, Vec3 point, float partialTicks) {
         var start = shooter.getEyePosition(partialTicks);
-        return shooter.level().clip(new ClipContext(start, point, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, shooter)).getType() == HitResult.Type.MISS;
+        // Use entity-agnostic clip context to speedup performance (see #32)
+        return shooter.level().clip(new ClipContext(start, point, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, null)).getType() == HitResult.Type.MISS;
     }
 }
