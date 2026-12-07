@@ -2,6 +2,7 @@ package mod.chloeprime.gunsmithlib.proxies;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
+import mod.chloeprime.gunsmithlib.mixin.common.minecraft.BlockableEventLoopAccessor;
 import mod.chloeprime.gunsmithlib.mixin.common.minecraft.LevelAccessor;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
@@ -48,6 +49,10 @@ class ClientProxyImpl {
 
     static Optional<Level> clientLevel() {
         return Optional.ofNullable(MC.level);
+    }
+
+    static Optional<Thread> clientThread() {
+        return Optional.ofNullable(((BlockableEventLoopAccessor) Minecraft.getInstance()).invokeGetRunningThread());
     }
 
     static Vec3 bobCompensation(Vec3 original) {
