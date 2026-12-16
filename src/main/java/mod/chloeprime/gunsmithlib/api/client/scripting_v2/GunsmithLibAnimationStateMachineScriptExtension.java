@@ -251,6 +251,39 @@ public class GunsmithLibAnimationStateMachineScriptExtension extends GunsmithLib
                 : I18n.get(langKey, args);
     }
 
+    /**
+     * {@link #get_camera_v_fov()} 的别名。
+     *
+     * @return 当前客户端摄像机的纵向 FOV
+     * @since 7.3.0
+     */
+    public final double get_camera_fov() {
+        return get_camera_v_fov();
+    }
+
+    /**
+     * 获取横向 FOV，单位为角度。
+     *
+     * @return 当前客户端摄像机的横向 FOV
+     * @since 7.3.0
+     */
+    public final double get_camera_h_fov() {
+        var mw = Minecraft.getInstance().getWindow();
+        int w = mw.getWidth();
+        int h = mw.getHeight();
+        return Math.toDegrees(2 * Math.atan(Math.tan(Math.toRadians(get_camera_v_fov()) / 2) * w / h));
+    }
+
+    /**
+     * 获取纵向 FOV，单位为角度。
+     *
+     * @return 当前客户端摄像机的纵向 FOV
+     * @since 7.3.0
+     */
+    public final double get_camera_v_fov() {
+        return GunsmithLibClient.capturedFov;
+    }
+
     // 下面是内部 API
 
     private final GunAnimationStateContext api;
