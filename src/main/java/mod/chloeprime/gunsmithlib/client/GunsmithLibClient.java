@@ -46,6 +46,8 @@ import java.util.function.Supplier;
 
 @Mod.EventBusSubscriber(value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
 public class GunsmithLibClient {
+    public static double capturedFov = 70;
+
     private static @Nullable String prevGunId = null;
     private static int prevAmmoAmount = -1;
     private static boolean prevAmmoInBarrel = false;
