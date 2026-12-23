@@ -181,7 +181,13 @@ repositories {
 
     // 机械动力和 KJS
     maven { url = "https://maven.createmod.net" } // Create, Ponder, Flywheel
-    maven { url = "https://maven.ithundxr.dev/mirror" } // Registrate
+    maven {
+        name = "Registrate Mirror"
+        url = "https://maven.ithundxr.dev/mirror"
+        content {
+            includeGroup "com.tterrag.registrate"
+        }
+    }
     maven { url = "https://raw.githubusercontent.com/Fuzss/modresources/main/maven/" } // ForgeConfigAPIPort
     maven {
         name "Architectury Mavenn"
@@ -257,6 +263,12 @@ dependencies {
     }
     compileOnly 'com.github.FiguraMC.luaj:luaj-core:3.0.8-figura'
     compileOnly 'com.github.FiguraMC.luaj:luaj-jse:3.0.8-figura'
+    compileOnly fg.deobf("com.github.mcmodderanchor:simplebedrockmodel:2.6.3-forge-mc1.20.1")
+    compileOnly("com.maydaymemory:mae:1.1.4") {
+        exclude group: 'com.google.code.findbugs', module: 'jsr305'
+        exclude group: 'it.unimi.dsi', module: 'fastutil'
+        exclude group: 'org.joml', module: 'joml'
+    }
 
     // TaCZ Presence
     // implementation fg.deobf("curse.maven:tacz-presence-1435817:7882246")
