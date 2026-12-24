@@ -191,12 +191,17 @@ public class MiscAttributeAdapter {
                     RPM,
                     // AMMO_CAPACITY 弹匣容量只在物品上生效
                     RELOAD_SPEED,
+                    ERGONOMICS,
                     // 数据同步用 Attribute，外部代码请勿使用
                     GunsmithLib.Attributes.AMMO_IN_BACKPACK));
         }
 
         @SafeVarargs
-        private static void addAll(EntityType<? extends LivingEntity> type, BiConsumer<EntityType<? extends LivingEntity>, Attribute> add, RegistryObject<? extends Attribute>... attribs) {
+        private static void addAll(
+                EntityType<? extends LivingEntity> type,
+                BiConsumer<EntityType<? extends LivingEntity>, Attribute> add,
+                @SuppressWarnings("SameParameterValue") RegistryObject<? extends Attribute>... attribs
+        ) {
             for (RegistryObject<? extends Attribute> a : attribs)
                 add.accept(type, a.get());
         }

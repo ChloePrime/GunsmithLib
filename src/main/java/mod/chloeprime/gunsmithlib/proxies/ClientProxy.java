@@ -7,6 +7,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.fml.LogicalSide;
@@ -95,5 +96,12 @@ public class ClientProxy {
             return 1;
         }
         return ClientProxyImpl.getPartialTicks();
+    }
+
+    /**
+     * 当前本地玩家主手是否正在播放 SBM 的收枪过渡。
+     */
+    public static boolean isFirstPersonPuttingAway(LivingEntity entity) {
+        return !DEDICATED_SERVER && ClientProxyImpl.isFirstPersonPuttingAway(entity);
     }
 }
