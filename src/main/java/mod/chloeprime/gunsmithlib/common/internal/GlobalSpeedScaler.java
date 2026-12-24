@@ -7,10 +7,11 @@ import mod.chloeprime.gunsmithlib.api.common.GunAttributes;
 import mod.chloeprime.gunsmithlib.proxies.ClientProxy;
 import net.minecraft.world.entity.LivingEntity;
 
+import javax.annotation.Nonnull;
 import java.util.Objects;
 
 public class GlobalSpeedScaler {
-    public static double getSpeedScale(LivingEntity shooter) {
+    public static double getSpeedScale(@Nonnull LivingEntity shooter) {
         Objects.requireNonNull(shooter);
 
         var operator = IGunOperator.fromLivingEntity(shooter);
@@ -34,6 +35,7 @@ public class GlobalSpeedScaler {
             return new SBMMillis();
         }
 
+        @SuppressWarnings("unused")
         public static TimeTracker createNanosTracker() {
             return new SBMNanos();
         }

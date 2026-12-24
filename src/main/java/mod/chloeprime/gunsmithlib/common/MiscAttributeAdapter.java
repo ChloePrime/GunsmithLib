@@ -197,7 +197,11 @@ public class MiscAttributeAdapter {
         }
 
         @SafeVarargs
-        private static void addAll(EntityType<? extends LivingEntity> type, BiConsumer<EntityType<? extends LivingEntity>, Attribute> add, RegistryObject<? extends Attribute>... attribs) {
+        private static void addAll(
+                EntityType<? extends LivingEntity> type,
+                BiConsumer<EntityType<? extends LivingEntity>, Attribute> add,
+                @SuppressWarnings("SameParameterValue") RegistryObject<? extends Attribute>... attribs
+        ) {
             for (RegistryObject<? extends Attribute> a : attribs)
                 add.accept(type, a.get());
         }

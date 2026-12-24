@@ -8,8 +8,6 @@ import mod.chloeprime.gunsmithlib.api.util.Gunsmith;
 import mod.chloeprime.gunsmithlib.proxies.ClientProxy;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.ai.attributes.Attribute;
-import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -19,9 +17,7 @@ import net.minecraftforge.fml.common.Mod;
 import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 
 @Mod.EventBusSubscriber
@@ -88,49 +84,33 @@ public final class ErgonomicsAdapter {
      * 因此从实体属性的基础值出发，保留非物品修饰符，再临时换上目标枪的物品修饰符，预测目标枪的工效。
      */
     public static double getErgonomicsForStack(LivingEntity shooter, ItemStack targetStack, @Nullable ItemStack replacedStack) {
-        AttributeInstance instance = shooter.getAttribute(GunAttributes.ERGONOMICS.get());
+        var instance = shooter.getAttribute(GunAttributes.ERGONOMICS.get());
         if (instance == null) {
             return 1;
         }
-        Attribute attribute = GunAttributes.ERGONOMICS.get();
+        var attribute = GunAttributes.ERGONOMICS.get();
         var targetModifiers = targetStack.getAttributeModifiers(net.minecraft.world.entity.EquipmentSlot.MAINHAND).get(attribute);
 
         // 实时属性里可能还是旧枪（甚至更早一把枪）的物品修饰符，不能把它们当成本次目标枪的加成。
-        Set<UUID> itemModifierIds = new HashSet<>();
-        for (AttributeModifier modifier : targetModifiers) {
+        var itemModifierIds = new HashSet<UUID>();
+        for (var modifier : targetModifiers) {
             itemModifierIds.add(modifier.getId());
         }
         if (replacedStack != null) {
-            for (AttributeModifier modifier : replacedStack.getAttributeModifiers(net.minecraft.world.entity.EquipmentSlot.MAINHAND).get(attribute)) {
+            for (var modifier : replacedStack.getAttributeModifiers(net.minecraft.world.entity.EquipmentSlot.MAINHAND).get(attribute)) {
                 itemModifierIds.add(modifier.getId());
             }
         }
 
-        List<AttributeModifier> effectiveModifiers = new ArrayList<>();
-        for (AttributeModifier modifier : instance.getModifiers()) {
+        var effectiveModifiers = new ArrayList<AttributeModifier>();
+        for (var modifier : instance.getModifiers()) {
             if (!itemModifierIds.contains(modifier.getId())) {
                 effectiveModifiers.add(modifier);
             }
         }
         effectiveModifiers.addAll(targetModifiers);
 
-        double addition = instance.getBaseValue();
-        for (AttributeModifier modifier : effectiveModifiers) {
-            if (modifier.getOperation() == AttributeModifier.Operation.ADDITION) {
-                addition += modifier.getAmount();
-            }
-        }
-        double value = addition;
-        for (AttributeModifier modifier : effectiveModifiers) {
-            if (modifier.getOperation() == AttributeModifier.Operation.MULTIPLY_BASE) {
-                value += addition * modifier.getAmount();
-            }
-        }
-        for (AttributeModifier modifier : effectiveModifiers) {
-            if (modifier.getOperation() == AttributeModifier.Operation.MULTIPLY_TOTAL) {
-                value *= 1.0 + modifier.getAmount();
-            }
-        }
+        var value = evalAttribute(instance.getBaseValue(), effectiveModifiers);
         return clamp(value);
     }
 
@@ -141,14 +121,32 @@ public final class ErgonomicsAdapter {
                 .orElse(0L);
     }
 
-    static double clamp(double value) {
+    private static double evalAttribute(double baseValue, ArrayList<AttributeModifier> effectiveModifiers) {
+        var addition = baseValue;
+        for (var modifier : effectiveModifiers) {
+            if (modifier.getOperation() == AttributeModifier.Operation.ADDITION) {
+                addition += modifier.getAmount();
+            }
+        }
+        var value = addition;
+        for (var modifier : effectiveModifiers) {
+            if (modifier.getOperation() == AttributeModifier.Operation.MULTIPLY_BASE) {
+                value += addition * modifier.getAmount();
+            }
+        }
+        for (var modifier : effectiveModifiers) {
+            if (modifier.getOperation() == AttributeModifier.Operation.MULTIPLY_TOTAL) {
+                value *= 1.0 + modifier.getAmount();
+            }
+        }
+        return value;
+    }
+
+    private static double clamp(double value) {
         return Math.max(0.001, value);
     }
 
-    static final Map<Entity, PutAwaySpeedRecord> PUT_AWAY_SPEED_RECORDS = new MapMaker().weakKeys().makeMap();
-
-    private ErgonomicsAdapter() {
-    }
+    private static final Map<Entity, PutAwaySpeedRecord> PUT_AWAY_SPEED_RECORDS = new MapMaker().weakKeys().makeMap();
 
     @SubscribeEvent
     public static void onPutAway(GunDrawEvent event) {
@@ -159,8 +157,9 @@ public final class ErgonomicsAdapter {
         var record = getPutAwayRecordFor(entity);
         var previous = event.getPreviousGunItem();
         var current = event.getCurrentGunItem();
-        double oldErgonomics = getErgonomicsForStack(entity, previous, current);
-        double newErgonomics = getErgonomicsForStack(entity, current, previous);
+        var oldErgonomics = getErgonomicsForStack(entity, previous, current);
+        @SuppressWarnings("UnnecessaryLocalVariable")
+        var newErgonomics = getErgonomicsForStack(entity, current, previous);
 
         // 只更新“下一把枪”的待用速度。若当前仍在新枪拔枪阶段，该阶段必须继续使用原来的速度。
         record.pendingDrawSpeed = newErgonomics;
@@ -168,12 +167,11 @@ public final class ErgonomicsAdapter {
 
         // 本地玩家正在播放 SBM 收枪过渡时，后续切枪事件只是排队，不会重新开始收枪；
         // 此时必须保留最开始那把枪的速度，直到真正进入新枪的拔枪阶段。
-        boolean puttingAway = event.getLogicalSide().isClient() && ClientProxy.isFirstPersonPuttingAway(entity);
-        if (!puttingAway && !record.isAwaitingSheatheStart()) {
+        var isPuttingAway = event.getLogicalSide().isClient() && ClientProxy.isFirstPersonPuttingAway(entity);
+        if (!isPuttingAway && !record.isAwaitingSheatheStart()) {
             record.putAwaySpeed = oldErgonomics;
             record.sheatheEstimatedEnd = Long.MIN_VALUE;
         }
-
     }
 
     /**
@@ -181,7 +179,7 @@ public final class ErgonomicsAdapter {
      */
     public static void onFirstPersonSheatheStarted(Player player, long durationMillis) {
         var record = getPutAwayRecordFor(player);
-        long now = GunTime.nowMillis();
+        var now = GunTime.nowMillis();
         record.setAwaitingSheatheStart(false);
         if (record.pendingDrawSpeedValid) {
             record.drawSpeed = record.pendingDrawSpeed;
@@ -200,7 +198,7 @@ public final class ErgonomicsAdapter {
         var record = getPutAwayRecordFor(player);
         var now = GunTime.nowMillis();
         record.setAwaitingSheatheStart(false);
-        ItemStack stack = player.getMainHandItem();
+        var stack = player.getMainHandItem();
         if (record.pendingDrawSpeedValid) {
             record.drawSpeed = record.pendingDrawSpeed;
             record.drawSpeedValid = true;
@@ -212,5 +210,8 @@ public final class ErgonomicsAdapter {
         record.drawStart = now;
         var rawDrawTime = getRawDrawTimeMillis(stack);
         record.drawEnd = now + (long) (rawDrawTime / record.getDrawSpeedScale());
+    }
+
+    private ErgonomicsAdapter() {
     }
 }
