@@ -190,11 +190,16 @@ public class MiscAttributeAdapter {
                     H_RECOIL,
                     RPM,
                     // AMMO_CAPACITY 弹匣容量只在物品上生效
-                    RELOAD_SPEED));
+                    RELOAD_SPEED,
+                    ERGONOMICS));
         }
 
         @SafeVarargs
-        private static void addAll(EntityType<? extends LivingEntity> type, BiConsumer<EntityType<? extends LivingEntity>, Holder<Attribute>> add, Holder<Attribute>... attribs) {
+        private static void addAll(
+                EntityType<? extends LivingEntity> type,
+                BiConsumer<EntityType<? extends LivingEntity>, Holder<Attribute>> add,
+                @SuppressWarnings("SameParameterValue") Holder<Attribute>... attribs
+        ) {
             for (var holder : attribs) {
                 add.accept(type, holder);
             }

@@ -54,4 +54,10 @@ public class GunAttributes {
      * @since 4.1.0
      */
     public static final DeferredHolder<Attribute, Attribute> RELOAD_SPEED = GunsmithLib.Attributes.RELOAD_SPEED;
+
+    /**
+     * 人机工效
+     * @since 7.4
+     */
+    public static final RegistryObject<Attribute> ERGONOMICS = GunsmithLib.Attributes.ERGONOMICS;
 }
