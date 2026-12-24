@@ -52,10 +52,25 @@ public class MixinLivingEntityDrawGun {
     @Unique
     private float gunsmithlib$scalePutAwayTime(float rawPutAwayTime) {
         if (rawPutAwayTime <= 0) {
+            // 空手/非枪械切到枪械时没有收枪过渡，SBM 会在下一个客户端 tick 才建立并驱动新枪的动画实例。
+            // 给服务端起点补上这一段延迟；否则冷却会在动画真正开始前就结束。
+            if (shooter instanceof net.minecraft.world.entity.player.Player
+                    && ErgonomicsAdapter.getRawDrawTimeMillis(shooter.getMainHandItem()) > 0) {
+                return 0.05F;
+            }
             return rawPutAwayTime;
         }
         double ergonomics = ErgonomicsAdapter.getErgonomics(shooter);
-        return (float) (rawPutAwayTime / ergonomics);
+        double scaledMillis = rawPutAwayTime / ergonomics * 1000.0;
+        float result = (float) (rawPutAwayTime / ergonomics);
+        if (shooter instanceof net.minecraft.world.entity.player.Player) {
+            // SBM 在下一次客户端 tick（按 50ms 的常规 tick 计）才开始收枪，
+            // 并且必须再经过一个完整 tick 检查才会结束过渡、开始拔新枪。
+            // 将缩放后的收枪时长向上取整到整 tick，再加上这段启动延迟。
+            long ticks = Math.max(1L, (long) Math.ceil(scaledMillis / 50.0 - 1e-6));
+            result = (ticks * 50.0F + 50.0F) / 1000.0F;
+        }
+        return result;
     }
 
     /**

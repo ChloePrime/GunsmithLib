@@ -2,7 +2,6 @@ package mod.chloeprime.gunsmithlib.common.internal;
 
 import com.tacz.guns.api.entity.IGunOperator;
 import com.tacz.guns.api.entity.ReloadState;
-import com.tacz.guns.entity.shooter.ShooterDataHolder;
 import com.tacz.guns.util.time.GunTime;
 import mod.chloeprime.gunsmithlib.api.common.GunAttributes;
 import mod.chloeprime.gunsmithlib.proxies.ClientProxy;
@@ -19,16 +18,13 @@ public class GlobalSpeedScaler {
         if (isReloading) {
             return shooter.getAttributeValue(GunAttributes.RELOAD_SPEED.get());
         }
-        ShooterDataHolder sdh = operator.getDataHolder();
-        var drawTime = GunTime.nowMillis() - ClientProxy.getDrawTimestamp(shooter, sdh.drawTimestamp);
-        // clientDrawTimestamp 是旧枪收枪结束/新枪开始拔出的时刻，只有未到该时刻才播放收枪动画。
-        var isPutAway = drawTime < 0;
-        if (isPutAway) {
-            return ErgonomicsAdapter.getPutAwayRecordFor(shooter).getPutAwaySpeedScale();
+        var record = ErgonomicsAdapter.getPutAwayRecordFor(shooter);
+        if (ClientProxy.isFirstPersonPuttingAway(shooter)) {
+            return record.getPutAwaySpeedScale();
         }
-        var isDrawing = operator.getSynDrawCoolDown() > 0;
-        if (isDrawing) {
-            return shooter.getAttributeValue(GunAttributes.ERGONOMICS.get());
+        var now = GunTime.nowMillis();
+        if (record.isDrawingAt(now)) {
+            return record.getDrawSpeedScale();
         }
         return 1;
     }

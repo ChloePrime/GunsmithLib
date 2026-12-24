@@ -3,12 +3,10 @@ package mod.chloeprime.gunsmithlib.proxies;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import com.github.mcmodderanchor.simplebedrockmodel.v1.client.handler.FirstPersonRenderHandler;
-import com.tacz.guns.api.client.gameplay.IClientPlayerGunOperator;
 import mod.chloeprime.gunsmithlib.mixin.common.minecraft.BlockableEventLoopAccessor;
 import mod.chloeprime.gunsmithlib.mixin.common.minecraft.LevelAccessor;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
@@ -92,12 +90,6 @@ class ClientProxyImpl {
 
     public static float getPartialTicks() {
         return MC.getPartialTick();
-    }
-
-    public static long getDrawTimestamp(LivingEntity shooter, long fallback) {
-        return shooter instanceof LocalPlayer lp
-                ? IClientPlayerGunOperator.fromLocalPlayer(lp).getDataHolder().clientDrawTimestamp
-                : fallback;
     }
 
     static boolean isFirstPersonPuttingAway(LivingEntity entity) {

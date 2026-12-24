@@ -98,13 +98,6 @@ public class ClientProxy {
         return ClientProxyImpl.getPartialTicks();
     }
 
-    public static long getDrawTimestamp(LivingEntity shooter, long fallback) {
-        if (DEDICATED_SERVER || !shooter.level().isClientSide()) {
-            return fallback;
-        }
-        return ClientProxyImpl.getDrawTimestamp(shooter, fallback);
-    }
-
     /**
      * 当前本地玩家主手是否正在播放 SBM 的收枪过渡。
      */
