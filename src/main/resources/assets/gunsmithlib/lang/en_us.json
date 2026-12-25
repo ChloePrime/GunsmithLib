@@ -26,6 +26,8 @@
   "attribute.name.gunsmithlib.ergonomics.desc": "Weapon switch speed multiplier",
   "attribute.name.gunsmithlib.ads_speed": "ADS Speed",
   "attribute.name.gunsmithlib.ads_speed.desc": "Aim down sights speed multiplier",
+  "attribute.name.gunsmithlib.inaccuracy": "Bullet Spread",
+  "attribute.name.gunsmithlib.inaccuracy.desc": "Multiplier for all type of inaccuracy",
   "attribute.name.gunsmithlib.aim_lock_range": "Lock Range",
   "attribute.name.gunsmithlib.aim_lock_range.desc": "Max lock distance for weapons with fire control system. Useless on ordinary weapons without fire control capability",
   "attribute.name.gunsmithlib.aim_lock_angle": "Angular Lock Range",

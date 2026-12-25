@@ -192,7 +192,8 @@ public class MiscAttributeAdapter {
                     // AMMO_CAPACITY 弹匣容量只在物品上生效
                     RELOAD_SPEED,
                     ERGONOMICS,
-                    ADS_SPEED));
+                    ADS_SPEED,
+                    INACCURACY));
         }
 
         @SafeVarargs

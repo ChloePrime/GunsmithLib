@@ -66,4 +66,10 @@ public class GunAttributes {
      * @since 7.5
      */
     public static final RegistryObject<Attribute> ADS_SPEED = GunsmithLib.Attributes.ADS_SPEED;
+
+    /**
+     * 弹道扩散
+     * @since 7.5
+     */
+    public static final RegistryObject<Attribute> INACCURACY = GunsmithLib.Attributes.INACCURACY;
 }
