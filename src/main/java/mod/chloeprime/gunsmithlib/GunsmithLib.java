@@ -170,6 +170,7 @@ public class GunsmithLib {
         public static final DeferredHolder<Attribute, Attribute> AMMO_CAPACITY = create("ammo_capacity", 30, 0, Integer.MAX_VALUE);
         public static final DeferredHolder<Attribute, Attribute> RELOAD_SPEED = createPercentBased("reload_speed", 1, 0.001, Double.POSITIVE_INFINITY, SET_SYNCED);
         public static final RegistryObject<Attribute> ERGONOMICS = createPercentBased("ergonomics", 1, 0.001, Double.POSITIVE_INFINITY, SET_SYNCED);
+        public static final RegistryObject<Attribute> ADS_SPEED = createPercentBased("ads_speed", 1, 0.001, Double.POSITIVE_INFINITY, SET_SYNCED);
 
 
         @SuppressWarnings("SameParameterValue")
