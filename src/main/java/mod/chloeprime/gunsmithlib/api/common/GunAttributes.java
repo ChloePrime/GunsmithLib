@@ -59,4 +59,10 @@ public class GunAttributes {
      * @since 7.4
      */
     public static final RegistryObject<Attribute> ERGONOMICS = GunsmithLib.Attributes.ERGONOMICS;
+
+    /**
+     * 开镜速度
+     * @since 7.5
+     */
+    public static final RegistryObject<Attribute> ADS_SPEED = GunsmithLib.Attributes.ADS_SPEED;
 }

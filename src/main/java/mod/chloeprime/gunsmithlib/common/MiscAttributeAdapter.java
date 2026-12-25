@@ -192,6 +192,7 @@ public class MiscAttributeAdapter {
                     // AMMO_CAPACITY 弹匣容量只在物品上生效
                     RELOAD_SPEED,
                     ERGONOMICS,
+                    ADS_SPEED,
                     // 数据同步用 Attribute，外部代码请勿使用
                     GunsmithLib.Attributes.AMMO_IN_BACKPACK));
         }

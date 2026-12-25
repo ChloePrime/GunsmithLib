@@ -24,6 +24,8 @@
   "attribute.name.gunsmithlib.reload_speed.desc": "换弹速度（倍率）",
   "attribute.name.gunsmithlib.ergonomics": "人机工效",
   "attribute.name.gunsmithlib.ergonomics.desc": "武器切换速度（倍率）",
+  "attribute.name.gunsmithlib.ads_speed": "开镜速度",
+  "attribute.name.gunsmithlib.ads_speed.desc": "开镜速度（倍率）",
   "attribute.name.gunsmithlib.aim_lock_range": "最大锁定距离",
   "attribute.name.gunsmithlib.aim_lock_range.desc": "具有锁定功能的武器的最大锁定距离，单位为格",
   "attribute.name.gunsmithlib.aim_lock_angle": "最大锁定角度",
