@@ -155,6 +155,7 @@ public class GunsmithLib {
         public static final RegistryObject<Attribute> RELOAD_SPEED = createPercentBased("reload_speed", 1, 0.001, Double.POSITIVE_INFINITY, SET_SYNCED);
         public static final RegistryObject<Attribute> ERGONOMICS = createPercentBased("ergonomics", 1, 0.001, Double.POSITIVE_INFINITY, SET_SYNCED);
         public static final RegistryObject<Attribute> ADS_SPEED = createPercentBased("ads_speed", 1, 0.001, Double.POSITIVE_INFINITY, SET_SYNCED);
+        public static final RegistryObject<Attribute> INACCURACY = createPercentBased("inaccuracy", 1, 0, Double.POSITIVE_INFINITY, SET_SYNCED);
 
         @ApiStatus.Internal
         public static final RegistryObject<Attribute> AMMO_IN_BACKPACK = create("internal_do_not_use_0", -1, -1, Integer.MAX_VALUE, SET_SYNCED);

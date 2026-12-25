@@ -8,8 +8,9 @@ public class GunAttributes {
     /**
      * 射击伤害
      */
-    public static final RegistryObject<Attribute> BULLET_DAMAGE = GunsmithLib.Attributes.BULLET_DAMAGE;/**
+    public static final RegistryObject<Attribute> BULLET_DAMAGE = GunsmithLib.Attributes.BULLET_DAMAGE;
 
+    /**
      * 穿甲倍率
      * @since 4.6.0
      */
@@ -65,4 +66,10 @@ public class GunAttributes {
      * @since 7.5
      */
     public static final RegistryObject<Attribute> ADS_SPEED = GunsmithLib.Attributes.ADS_SPEED;
+
+    /**
+     * 弹道扩散
+     * @since 7.5
+     */
+    public static final RegistryObject<Attribute> INACCURACY = GunsmithLib.Attributes.INACCURACY;
 }

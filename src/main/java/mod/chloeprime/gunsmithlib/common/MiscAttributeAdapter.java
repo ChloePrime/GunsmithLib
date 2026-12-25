@@ -193,6 +193,7 @@ public class MiscAttributeAdapter {
                     RELOAD_SPEED,
                     ERGONOMICS,
                     ADS_SPEED,
+                    INACCURACY,
                     // 数据同步用 Attribute，外部代码请勿使用
                     GunsmithLib.Attributes.AMMO_IN_BACKPACK));
         }
