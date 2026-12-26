@@ -14,6 +14,9 @@
 | `gunsmithlib:rpm`                  | 射速          | [1, 1200]   | 未安装GunsmithLib时的射速       | 单位 发/分钟          |
 | `gunsmithlib:ammo_capacity`        | 弹匣容量        | [0, 2^31-1] | 未安装GunsmithLib时的弹匣容量     | 只能出现在物品上，对实体无效   |
 | `gunsmithlib:reload_speed`         | 换弹速度的倍率     | [0, +∞]     | 1 (100%)                 |                  |
+| `gunsmithlib:ergonomics`           | 收枪、拔枪速度的倍率 | [0.001, +∞] | 1 (100%)                 |  |
+| `gunsmithlib:ads_speed`           | 开镜速度的倍率 | [0.001, +∞] | 1 (100%)                 |  |
+| `gunsmithlib:inaccuracy`           | 弹道扩散的倍率 | [0, +∞] | 1 (100%)                 |  |
 | `gunsmithlib:aim_lock_range`       | 最大火控锁定距离    | [0, 1024]   | 枪械的面板有效射程                | 和枪械自带的火控距离之间取最大值 |
 | `gunsmithlib:aim_lock_angle`       | 火控锁定角范围     | [0, 360]    | 0                        | 单位为角度            |
 
