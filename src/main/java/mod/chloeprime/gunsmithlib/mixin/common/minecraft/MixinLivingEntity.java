@@ -1,6 +1,5 @@
 package mod.chloeprime.gunsmithlib.mixin.common.minecraft;
 
-import com.google.common.collect.Multimap;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.tacz.guns.api.item.IGun;
@@ -35,7 +34,9 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import java.util.ArrayList;
 import java.util.Map;
+import java.util.function.BiConsumer;
 
 @Mixin(LivingEntity.class)
 public abstract class MixinLivingEntity implements
@@ -43,18 +44,25 @@ public abstract class MixinLivingEntity implements
         GunAttributeSyncState,
         MobEffectForceApplicable {
 
-    // 第二次查询对应新装备，原版会将返回的修饰符实例直接添加到实体属性上。
+    // 第二次遍历对应新装备，记录原版实际添加的修饰符实例。
     @WrapOperation(
             method = "collectEquipmentChanges",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/item/ItemStack;getAttributeModifiers(Lnet/minecraft/world/entity/EquipmentSlot;)Lcom/google/common/collect/Multimap;", ordinal = 1))
-    private Multimap<Attribute, AttributeModifier> trackEquippedErgonomics(
-            ItemStack stack, EquipmentSlot slot, Operation<Multimap<Attribute, AttributeModifier>> original
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/item/ItemStack;forEachModifier(Lnet/minecraft/world/entity/EquipmentSlot;Ljava/util/function/BiConsumer;)V", ordinal = 1))
+    private void trackEquippedErgonomics(
+            ItemStack stack, EquipmentSlot slot, BiConsumer<Holder<Attribute>, AttributeModifier> action,
+            Operation<Void> original
     ) {
-        var modifiers = original.call(stack, slot);
-        if (slot == EquipmentSlot.MAINHAND) {
-            ErgonomicsAdapter.onEquip((LivingEntity) (Object) this, modifiers.get(GunAttributes.ERGONOMICS.get()));
+        if (slot != EquipmentSlot.MAINHAND) {
+            original.call(stack, slot, action);
+            return;
         }
-        return modifiers;
+        var modifiers = new ArrayList<AttributeModifier>();
+        original.call(stack, slot, action.andThen((attribute, modifier) -> {
+            if (GunAttributes.ERGONOMICS.equals(attribute)) {
+                modifiers.add(modifier);
+            }
+        }));
+        ErgonomicsAdapter.onEquip((LivingEntity) (Object) this, modifiers);
     }
 
     // 枪盾

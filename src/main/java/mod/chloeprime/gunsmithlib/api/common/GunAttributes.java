@@ -59,17 +59,17 @@ public class GunAttributes {
      * 人机工效
      * @since 7.4
      */
-    public static final RegistryObject<Attribute> ERGONOMICS = GunsmithLib.Attributes.ERGONOMICS;
+    public static final DeferredHolder<Attribute, Attribute> ERGONOMICS = GunsmithLib.Attributes.ERGONOMICS;
 
     /**
      * 开镜速度
      * @since 7.5
      */
-    public static final RegistryObject<Attribute> ADS_SPEED = GunsmithLib.Attributes.ADS_SPEED;
+    public static final DeferredHolder<Attribute, Attribute> ADS_SPEED = GunsmithLib.Attributes.ADS_SPEED;
 
     /**
      * 弹道扩散
      * @since 7.5
      */
-    public static final RegistryObject<Attribute> INACCURACY = GunsmithLib.Attributes.INACCURACY;
+    public static final DeferredHolder<Attribute, Attribute> INACCURACY = GunsmithLib.Attributes.INACCURACY;
 }

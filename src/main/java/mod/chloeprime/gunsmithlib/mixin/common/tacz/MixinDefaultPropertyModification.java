@@ -27,6 +27,6 @@ public class MixinDefaultPropertyModification {
         if (!Objects.equals(id, GunProperties.INACCURACY.name()) || !(original instanceof Float inaccuracy)) {
             return original;
         }
-        return (T) Float.valueOf((float) (inaccuracy * shooter.getAttributeValue(GunAttributes.INACCURACY.get())));
+        return (T) Float.valueOf((float) (inaccuracy * shooter.getAttributeValue(GunAttributes.INACCURACY)));
     }
 }

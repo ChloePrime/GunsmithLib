@@ -19,24 +19,20 @@ import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.event.entity.living.LivingEquipmentChangeEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.living.LivingEquipmentChangeEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.Collection;
-import java.util.Collections;
-import java.util.IdentityHashMap;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 
 /**
  * @since 7.4.0
  */
 @ApiStatus.Internal
-@Mod.EventBusSubscriber
+@EventBusSubscriber
 public final class ErgonomicsAdapter {
     /**
      * @since 7.5.0
@@ -155,7 +151,7 @@ public final class ErgonomicsAdapter {
 
     /** @since 7.5.0 */
     public static double serverSpeedFor(LivingEntity shooter, ItemStack stack) {
-        var live = shooter.getAttribute(GunAttributes.ERGONOMICS.get());
+        var live = shooter.getAttribute(GunAttributes.ERGONOMICS);
         if (live == null) {
             return 1;
         }
@@ -168,27 +164,24 @@ public final class ErgonomicsAdapter {
      * @since 7.5.0
      */
     @SubscribeEvent
-    public static void syncErgonomics(TickEvent.PlayerTickEvent event) {
-        if (event.phase != TickEvent.Phase.END) {
-            return;
-        }
+    public static void syncErgonomics(PlayerTickEvent.Post event) {
         // 等本地玩家就绪后再请求首次同步，避免登录时 RPC 方法表和玩家实体尚未初始化。
-        if (event.player.isLocalPlayer()) {
-            var animation = stateFor(event.player);
+        if (event.getEntity().isLocalPlayer()) {
+            var animation = stateFor(event.getEntity());
             if (!animation.requested) {
                 animation.requested = true;
                 RPC.call(RPCTarget.toServer(), ErgonomicsAdapter::requestErgonomics);
             }
             return;
         }
-        if (!(event.player instanceof ServerPlayer player)) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) {
             return;
         }
         var state = SERVER_STATES.get(player);
         if (state == null || !state.clientReady) {
             return;
         }
-        var live = player.getAttribute(GunAttributes.ERGONOMICS.get());
+        var live = player.getAttribute(GunAttributes.ERGONOMICS);
         if (live == null) {
             return;
         }
@@ -209,7 +202,7 @@ public final class ErgonomicsAdapter {
         int count = 0;
         for (var modifier : live.getModifiers()) {
             if (!state.equipped.contains(modifier)) {
-                if (sent.getModifier(modifier.getId()) != modifier) {
+                if (sent.getModifier(modifier.id()) != modifier) {
                     return true;
                 }
                 ++count;
@@ -233,22 +226,25 @@ public final class ErgonomicsAdapter {
         if (!(ClientProxy.clientLevel().map(level -> level.getEntity(playerId)).orElse(null) instanceof Player player)) {
             return;
         }
-        var attribute = new AttributeInstance(GunAttributes.ERGONOMICS.get(), ignored -> {});
+        var attribute = new AttributeInstance(GunAttributes.ERGONOMICS, ignored -> {});
         attribute.load(snapshot);
         stateFor(player).withoutMainHand = attribute;
     }
 
     private static double speedFor(@Nullable AttributeInstance base, ItemStack stack) {
-        var attribute = GunAttributes.ERGONOMICS.get();
+        var attribute = GunAttributes.ERGONOMICS;
         var result = new AttributeInstance(attribute, ignored -> {});
         if (base != null) {
             result.replaceFrom(base);
         }
-        for (var modifier : stack.getAttributeModifiers(EquipmentSlot.MAINHAND).get(attribute)) {
+        stack.getAttributeModifiers().forEach(EquipmentSlot.MAINHAND, (entryAttribute, modifier) -> {
+            if (!Objects.equals(entryAttribute, attribute)) {
+                return;
+            }
             // 仅在应用目标物品时遵循原版同 ID 替换规则，不修改快照。
-            result.removeModifier(modifier.getId());
+            result.removeModifier(modifier.id());
             result.addTransientModifier(modifier);
-        }
+        });
         return result.getValue();
     }
 }

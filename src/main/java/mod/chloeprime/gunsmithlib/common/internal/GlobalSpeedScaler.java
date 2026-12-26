@@ -24,7 +24,7 @@ public class GlobalSpeedScaler {
         var operator = IGunOperator.fromLivingEntity(shooter);
         var isReloading = operator.getSynReloadState().getStateType() != ReloadState.StateType.NOT_RELOADING;
         if (isReloading) {
-            return shooter.getAttributeValue(GunAttributes.RELOAD_SPEED.get());
+            return shooter.getAttributeValue(GunAttributes.RELOAD_SPEED);
         }
         return 1;
     }

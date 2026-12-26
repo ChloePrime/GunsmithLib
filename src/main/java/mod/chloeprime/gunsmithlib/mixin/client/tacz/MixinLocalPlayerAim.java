@@ -15,7 +15,7 @@ public class MixinLocalPlayerAim {
             method = "getAlphaProgress",
             at = @At(value = "INVOKE", target = "Lcom/tacz/guns/resource/pojo/data/gun/GunData;getAimTime()F"))
     private float overrideAimTime(float original) {
-        return (float) (original / player.getAttributeValue(GunAttributes.ADS_SPEED.get()));
+        return (float) (original / player.getAttributeValue(GunAttributes.ADS_SPEED));
     }
 
     @ModifyExpressionValue(
@@ -26,7 +26,7 @@ public class MixinLocalPlayerAim {
         if (!(original instanceof Float aimTime)) {
             return original;
         }
-        return (T) Float.valueOf((float) (aimTime / player.getAttributeValue(GunAttributes.ADS_SPEED.get())));
+        return (T) Float.valueOf((float) (aimTime / player.getAttributeValue(GunAttributes.ADS_SPEED)));
     }
 
     @Shadow @Final private LocalPlayer player;
