@@ -83,6 +83,7 @@ repositories {
         filter {
             includeGroup('com.github.FiguraMC.luaj')
             includeGroup('com.github.rtyley')
+            includeGroup('com.github.mcmodderanchor')
         }
     }
 
@@ -163,6 +164,18 @@ configurations {
 }
 
 dependencies {
+    ;// Required Dependencies
+    {
+        // TACZ
+        api 'curse.maven:timeless-and-classics-zero-1028108:9623169-sources-9640565'
+        compileOnly "com.github.mcmodderanchor:simplebedrockmodel:2.6.4-neoforge-mc1.21.1"
+        compileOnly("com.maydaymemory:mae:1.1.4") {
+            exclude group: 'com.google.code.findbugs', module: 'jsr305'
+            exclude group: 'it.unimi.dsi', module: 'fastutil'
+            exclude group: 'org.joml', module: 'joml'
+        }
+    }
+
     ;// JIJ Dependencies
     {
         // KuroUtils (My personal lib)
@@ -172,9 +185,6 @@ dependencies {
         localRuntime "cn.chloeprime.kuroutils2:kuroutils2:2101.2.5.0"
         compileOnly 'com.github.FiguraMC.luaj:luaj-core:3.0.8-figura'
         compileOnly 'com.github.FiguraMC.luaj:luaj-jse:3.0.8-figura'
-
-        // TACZ
-        api 'curse.maven:timeless-and-classics-zero-1028108:9623169-sources-9640565'
 
         // 屏幕震动 API
         compileOnly localRuntime(jarJar("com.rbasamoyai:ritchiesprojectilelib:2.1.2+mc.$minecraft_version-neoforge"))
