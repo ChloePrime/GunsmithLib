@@ -1,29 +1,26 @@
 package mod.chloeprime.gunsmithlib.mixin.common.tacz;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
-import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.tacz.guns.entity.shooter.LivingEntityDrawGun;
 import com.tacz.guns.entity.shooter.ShooterDataHolder;
-import com.tacz.guns.util.time.GunTime;
-import mod.chloeprime.gunsmithlib.api.util.GunInfo;
-import mod.chloeprime.gunsmithlib.api.util.Gunsmith;
 import mod.chloeprime.gunsmithlib.common.internal.ErgonomicsAdapter;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(value = LivingEntityDrawGun.class, remap = false)
 public class MixinLivingEntityDrawGun {
-    /**
-     * 原版在“上一把枪尚未持满它的收枪时长”时，会用已经过去的时间充当新收枪时长。
-     * 这会导致拔枪过程中再次切枪时，服务端预测的新枪拔出时刻远早于客户端实际播放的收枪过渡。
-     * SBM 每次打断拔枪都会播放一遍完整的收枪动画，因此这里的比较值置零，强制走完整的收枪时长分支。
-     */
+    private @Unique double gunsmith$drawSpeed = 1;
+
+    // 拔枪被打断时 SBM 仍会完整收枪。已在收枪时，TaCZ 会跳过这两个分支，保留原来的结束时间。
     @ModifyExpressionValue(
             method = "draw",
             at = @At(
@@ -35,10 +32,6 @@ public class MixinLivingEntityDrawGun {
         return 0.0F;
     }
 
-    /**
-     * 原版把当前枪的原始收枪时长缓存在 currentPutAwayTimeS，并在下一次切枪时直接使用。
-     * 这里不修改缓存值，而是在切枪时按玩家实体当时实际生效的工效（此时仍是旧枪的修饰符）缩放。
-     */
     @ModifyExpressionValue(
             method = "draw",
             at = @At(
@@ -47,64 +40,40 @@ public class MixinLivingEntityDrawGun {
                     opcode = Opcodes.GETFIELD,
                     ordinal = 1))
     private float scalePutAwayTimeForDrawTimestamp(float original) {
-        return gunsmithlib$scalePutAwayTime(original);
-    }
-
-    @Unique
-    private float gunsmithlib$scalePutAwayTime(float rawPutAwayTime) {
-        if (rawPutAwayTime <= 0) {
-            // 空手/非枪械切到枪械时没有收枪过渡，SBM 会在下一个客户端 tick 才建立并驱动新枪的动画实例。
-            // 给服务端起点补上这一段延迟；否则冷却会在动画真正开始前就结束。
+        if (original <= 0) {
+            // 空手切枪时 SBM 要等到下一客户端 tick 才建立新实例。
             if (shooter instanceof Player && ErgonomicsAdapter.getRawDrawTimeMillis(shooter.getMainHandItem()) > 0) {
                 return 0.05F;
             }
-            return rawPutAwayTime;
-        }
-        double ergonomics = ErgonomicsAdapter.getErgonomics(shooter);
-        double scaledMillis = rawPutAwayTime / ergonomics * 1000.0;
-        var result = (float) (rawPutAwayTime / ergonomics);
-        if (shooter instanceof Player) {
-            // SBM 在下一次客户端 tick（按 50ms 的常规 tick 计）才开始收枪，
-            // 并且必须再经过一个完整 tick 检查才会结束过渡、开始拔新枪。
-            // 将缩放后的收枪时长向上取整到整 tick，再加上这段启动延迟。
-            var ticks = Math.max(1L, (long) Math.ceil(scaledMillis / 50.0 - 1e-6));
-            result = (ticks * 50.0F + 50.0F) / 1000.0F;
-        }
-        return result;
-    }
-
-    /**
-     * 原版冷却 = 新枪原始拔枪时长 - 已过去的时间。
-     * 人机工效同时缩放拔枪动画与拔枪耗时：冷却结束时刻应为
-     * drawTimestamp（新枪开始拔出的时刻）+ 新枪原始拔枪时长 / 新枪人机工效。
-     */
-    @ModifyReturnValue(method = "getDrawCoolDown", at = @At("RETURN"))
-    private long scaleDrawCoolDown(long original) {
-        // 原版在原始冷却归零后会直接返回 0，但低人机工效时动画仍在播放。
-        // 因此不能根据原版返回值判断是否仍在拔枪，需要重新读取当前枪的原始拔枪时长。
-        var totalRaw = gunsmithlib$getRawDrawTimeMillis();
-        if (totalRaw < 0) {
             return original;
         }
-        var ergonomics = ErgonomicsAdapter.getErgonomics(shooter);
-        if (ergonomics <= 0) {
-            return original;
+        // TaCZ 的供应器读取原槽位。同槽换物、丢枪或主副手交换后，该槽位已经不是原来的枪。
+        var previous = data.currentGunItem == null ? ItemStack.EMPTY : data.currentGunItem.get();
+        var speed = previous.isEmpty() || previous == shooter.getMainHandItem()
+                ? gunsmith$drawSpeed
+                : ErgonomicsAdapter.serverSpeedFor(shooter, previous);
+        if (!(shooter instanceof Player)) {
+            return (float) (original / speed);
         }
-        var now = GunTime.nowMillis();
-        var elapsed = now - data.drawTimestamp;
-        var scaledRemaining = (long) (totalRaw / ergonomics) - elapsed - 5;
-        return Math.max(0, scaledRemaining);
+        // 与 SBM 一样先截取整毫秒，再按 tick 检查过渡结束，另计一 tick 的启动延迟。
+        var millis = (long) ((long) (original * 1000) / speed);
+        var ticks = (millis + 49) / 50;
+        return (ticks + 1) * 0.05F;
     }
 
-    @Unique
-    private long gunsmithlib$getRawDrawTimeMillis() {
-        if (data.currentGunItem == null) {
-            return -1;
-        }
-        return Gunsmith.getGunInfo(data.currentGunItem.get())
-                .map(GunInfo::index)
-                .map(index -> (long) (index.getGunData().getDrawTime() * 1000))
-                .orElse(-1L);
+    // 每次改选都更新最终目标的倍率。冷却期间不再随装备同步或属性变化反复重算。
+    @Inject(method = "draw", at = @At("TAIL"))
+    private void onDraw(CallbackInfo ci) {
+        gunsmith$drawSpeed = data.currentGunId == null || data.currentGunItem == null ? 1
+                : ErgonomicsAdapter.serverSpeedFor(shooter, data.currentGunItem.get());
+    }
+
+    // 在 TaCZ 扣除已过时间和 5ms 容差之前缩放，保留它对无效枪械的返回值。
+    @ModifyExpressionValue(
+            method = "/^lambda\\$getDrawCoolDown\\$\\d+/",
+            at = @At(value = "INVOKE", target = "Lcom/tacz/guns/resource/pojo/data/gun/GunData;getDrawTime()F"))
+    private float scaleDrawTime(float original) {
+        return (float) (original / gunsmith$drawSpeed);
     }
 
     @Shadow @Final private LivingEntity shooter;
