@@ -1,217 +1,254 @@
 package mod.chloeprime.gunsmithlib.common.internal;
 
+import cn.chloeprime.commons.lang4.VisibleForPatching;
+import cn.chloeprime.commons.rpc.RPC;
+import cn.chloeprime.commons.rpc.RPCContext;
+import cn.chloeprime.commons.rpc.RPCFlow;
+import cn.chloeprime.commons.rpc.RPCTarget;
+import cn.chloeprime.commons.rpc.RemoteCallable;
 import com.google.common.collect.MapMaker;
-import com.tacz.guns.api.event.common.GunDrawEvent;
 import com.tacz.guns.util.time.GunTime;
 import mod.chloeprime.gunsmithlib.api.common.GunAttributes;
 import mod.chloeprime.gunsmithlib.api.util.Gunsmith;
 import mod.chloeprime.gunsmithlib.proxies.ClientProxy;
-import net.minecraft.world.entity.Entity;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.living.LivingEquipmentChangeEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
+import org.jetbrains.annotations.ApiStatus;
+import org.jetbrains.annotations.Nullable;
 
-import javax.annotation.Nullable;
-import java.util.ArrayList;
-import java.util.HashSet;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.Map;
-import java.util.UUID;
+import java.util.Set;
 
+/**
+ * @since 7.4.0
+ */
+@ApiStatus.Internal
 @Mod.EventBusSubscriber
 public final class ErgonomicsAdapter {
-    public static class PutAwaySpeedRecord {
-        double putAwaySpeed = 1;
-        double drawSpeed = 1;
-        boolean drawSpeedValid;
-        double pendingDrawSpeed = 1;
-        boolean pendingDrawSpeedValid;
-
-        long sheatheEstimatedEnd = Long.MIN_VALUE;
-        long drawStart = Long.MIN_VALUE;
-        long drawEnd = Long.MIN_VALUE;
-        boolean awaitingSheatheStart;
-
-        public double getPutAwaySpeedScale() {
-            return clamp(putAwaySpeed);
-        }
-
-        public double getDrawSpeedScale() {
-            return clamp(drawSpeed);
-        }
-
-        public long getSheatheEstimatedEnd() {
-            return sheatheEstimatedEnd;
-        }
-
-        public void setPutAwaySpeed(double speed) {
-            putAwaySpeed = speed;
-        }
-
-        public void setSheatheEstimatedEnd(long end) {
-            sheatheEstimatedEnd = end;
-        }
-
-        public boolean isAwaitingSheatheStart() {
-            return awaitingSheatheStart;
-        }
-
-        public void setAwaitingSheatheStart(boolean awaiting) {
-            awaitingSheatheStart = awaiting;
-        }
-
-        public boolean isDrawingAt(long now) {
-            return drawStart != Long.MIN_VALUE && now >= drawStart && now < drawEnd;
-        }
-    }
-
-    public static PutAwaySpeedRecord getPutAwayRecordFor(Entity shooter) {
-        return PUT_AWAY_SPEED_RECORDS.computeIfAbsent(shooter, ignored -> new PutAwaySpeedRecord());
+    /**
+     * @since 7.5.0
+     */
+    @VisibleForPatching
+    public static final class AnimationState {
+        private double putAwaySpeed = 1;
+        private long putAwayEnd;
+        private double drawSpeed = 1;
+        private long drawEnd;
+        private boolean requested;
+        private @Nullable AttributeInstance withoutMainHand;
     }
 
     /**
-     * 读取玩家实体当前实际生效的人机工效。
-     * 这里包含实体自身的基础值与修饰符（如 /attribute 指令），以及当前手持枪械的物品修饰符。
+     * @since 7.5.0
      */
-    public static double getErgonomics(LivingEntity shooter) {
-        return clamp(shooter.getAttributeValue(GunAttributes.ERGONOMICS.get()));
+    @VisibleForPatching
+    public static final class ServerState {
+        private final Set<AttributeModifier> equipped = Collections.newSetFromMap(new IdentityHashMap<>());
+        private boolean clientReady;
+        private @Nullable AttributeInstance lastSent;
+        private int sentCount;
     }
 
-    /**
-     * 在客户端物品切换的那一帧，实体身上的属性修饰符可能还没换成新枪的。
-     * 因此从实体属性的基础值出发，保留非物品修饰符，再临时换上目标枪的物品修饰符，预测目标枪的工效。
-     */
-    public static double getErgonomicsForStack(LivingEntity shooter, ItemStack targetStack, @Nullable ItemStack replacedStack) {
-        var instance = shooter.getAttribute(GunAttributes.ERGONOMICS.get());
-        if (instance == null) {
-            return 1;
-        }
-        var attribute = GunAttributes.ERGONOMICS.get();
-        var targetModifiers = targetStack.getAttributeModifiers(net.minecraft.world.entity.EquipmentSlot.MAINHAND).get(attribute);
+    private static final Map<LivingEntity, AnimationState> ANIMATIONS = new MapMaker().weakKeys().makeMap();
+    private static final Map<LivingEntity, ServerState> SERVER_STATES = new MapMaker().weakKeys().makeMap();
 
-        // 实时属性里可能还是旧枪（甚至更早一把枪）的物品修饰符，不能把它们当成本次目标枪的加成。
-        var itemModifierIds = new HashSet<UUID>();
-        for (var modifier : targetModifiers) {
-            itemModifierIds.add(modifier.getId());
-        }
-        if (replacedStack != null) {
-            for (var modifier : replacedStack.getAttributeModifiers(net.minecraft.world.entity.EquipmentSlot.MAINHAND).get(attribute)) {
-                itemModifierIds.add(modifier.getId());
-            }
-        }
-
-        var effectiveModifiers = new ArrayList<AttributeModifier>();
-        for (var modifier : instance.getModifiers()) {
-            if (!itemModifierIds.contains(modifier.getId())) {
-                effectiveModifiers.add(modifier);
-            }
-        }
-        effectiveModifiers.addAll(targetModifiers);
-
-        var value = evalAttribute(instance.getBaseValue(), effectiveModifiers);
-        return clamp(value);
+    private ErgonomicsAdapter() {
     }
 
+    private static AnimationState stateFor(LivingEntity shooter) {
+        return ANIMATIONS.computeIfAbsent(shooter, ignored -> new AnimationState());
+    }
+
+    /** @since 7.5.0 */
+    public static long beginPutAway(LivingEntity shooter, ItemStack stack, long rawMillis) {
+        var state = stateFor(shooter);
+        state.drawEnd = 0;
+        state.putAwaySpeed = Gunsmith.getGunInfo(stack).isPresent() ? speedFor(state.withoutMainHand, stack) : 1;
+        var duration = (long) (rawMillis / state.putAwaySpeed);
+        state.putAwayEnd = GunTime.nowMillis() + duration;
+        return duration;
+    }
+
+    /** @since 7.5.0 */
+    public static void beginDraw(LivingEntity shooter, ItemStack stack) {
+        var state = stateFor(shooter);
+        var rawMillis = getRawDrawTimeMillis(stack);
+        state.drawSpeed = rawMillis > 0 ? speedFor(state.withoutMainHand, stack) : 1;
+        state.drawEnd = GunTime.nowMillis() + (long) (rawMillis / state.drawSpeed);
+    }
+
+    /** @since 7.5.0 */
+    public static long getPutAwayEnd(LivingEntity shooter) {
+        return stateFor(shooter).putAwayEnd;
+    }
+
+    static double getPutAwaySpeed(LivingEntity shooter) {
+        return stateFor(shooter).putAwaySpeed;
+    }
+
+    static boolean isDrawing(LivingEntity shooter) {
+        return GunTime.nowMillis() < stateFor(shooter).drawEnd;
+    }
+
+    static double getDrawSpeed(LivingEntity shooter) {
+        return stateFor(shooter).drawSpeed;
+    }
+
+    /** @since 7.4.0 */
     public static long getRawDrawTimeMillis(ItemStack stack) {
         return Gunsmith.getGunInfo(stack)
-                .map(info -> info.index().getGunData())
-                .map(data -> (long) (data.getDrawTime() * 1000))
+                .map(info -> (long) (info.index().getGunData().getDrawTime() * 1000))
                 .orElse(0L);
     }
 
-    private static double evalAttribute(double baseValue, ArrayList<AttributeModifier> effectiveModifiers) {
-        var addition = baseValue;
-        for (var modifier : effectiveModifiers) {
-            if (modifier.getOperation() == AttributeModifier.Operation.ADDITION) {
-                addition += modifier.getAmount();
+    /**
+     * 只保留本次原版实际装入主手的修饰符对象。重新查询物品会得到新实例，无法判断来源。
+     * @since 7.5.0
+     */
+    public static void onEquip(LivingEntity shooter, Collection<AttributeModifier> modifiers) {
+        if (modifiers.isEmpty()) {
+            var state = SERVER_STATES.get(shooter);
+            if (state != null) {
+                state.equipped.clear();
             }
-        }
-        var value = addition;
-        for (var modifier : effectiveModifiers) {
-            if (modifier.getOperation() == AttributeModifier.Operation.MULTIPLY_BASE) {
-                value += addition * modifier.getAmount();
-            }
-        }
-        for (var modifier : effectiveModifiers) {
-            if (modifier.getOperation() == AttributeModifier.Operation.MULTIPLY_TOTAL) {
-                value *= 1.0 + modifier.getAmount();
-            }
-        }
-        return value;
-    }
-
-    private static double clamp(double value) {
-        return Math.max(0.001, value);
-    }
-
-    private static final Map<Entity, PutAwaySpeedRecord> PUT_AWAY_SPEED_RECORDS = new MapMaker().weakKeys().makeMap();
-
-    @SubscribeEvent
-    public static void onPutAway(GunDrawEvent event) {
-        if (event.getEntity() == null) {
             return;
         }
-        var entity = event.getEntity();
-        var record = getPutAwayRecordFor(entity);
-        var previous = event.getPreviousGunItem();
-        var current = event.getCurrentGunItem();
-        var oldErgonomics = getErgonomicsForStack(entity, previous, current);
-        @SuppressWarnings("UnnecessaryLocalVariable")
-        var newErgonomics = getErgonomicsForStack(entity, current, previous);
+        // AttributeModifier.equals 只比较 ID，必须按对象身份区分后来覆盖它的其他来源。
+        var equipped = SERVER_STATES.computeIfAbsent(shooter, ignored -> new ServerState()).equipped;
+        equipped.clear();
+        equipped.addAll(modifiers);
+    }
 
-        // 只更新“下一把枪”的待用速度。若当前仍在新枪拔枪阶段，该阶段必须继续使用原来的速度。
-        record.pendingDrawSpeed = newErgonomics;
-        record.pendingDrawSpeedValid = true;
-
-        // 本地玩家正在播放 SBM 收枪过渡时，后续切枪事件只是排队，不会重新开始收枪；
-        // 此时必须保留最开始那把枪的速度，直到真正进入新枪的拔枪阶段。
-        var isPuttingAway = event.getLogicalSide().isClient() && ClientProxy.isFirstPersonPuttingAway(entity);
-        if (!isPuttingAway && !record.isAwaitingSheatheStart()) {
-            record.putAwaySpeed = oldErgonomics;
-            record.sheatheEstimatedEnd = Long.MIN_VALUE;
+    /** @since 7.5.0 */
+    @SubscribeEvent
+    public static void onUnequip(LivingEquipmentChangeEvent event) {
+        // 空手时原版会跳过 addTransientAttributeModifiers。
+        if (event.getSlot() == EquipmentSlot.MAINHAND && event.getTo().isEmpty()) {
+            onEquip(event.getEntity(), Set.of());
         }
+    }
+
+    private static AttributeInstance withoutMainHand(AttributeInstance live, Set<AttributeModifier> equipped) {
+        var result = new AttributeInstance(live.getAttribute(), ignored -> {});
+        result.setBaseValue(live.getBaseValue());
+        for (var modifier : live.getModifiers()) {
+            if (!equipped.contains(modifier)) {
+                // 仅在副本上标为永久，让原版 save() 同时序列化药水等临时加成。
+                result.addPermanentModifier(modifier);
+            }
+        }
+        return result;
+    }
+
+    /** @since 7.5.0 */
+    public static double serverSpeedFor(LivingEntity shooter, ItemStack stack) {
+        var live = shooter.getAttribute(GunAttributes.ERGONOMICS.get());
+        if (live == null) {
+            return 1;
+        }
+        var state = SERVER_STATES.get(shooter);
+        return speedFor(withoutMainHand(live, state == null ? Set.of() : state.equipped), stack);
     }
 
     /**
-     * SBM 真正开始一轮新的收枪过渡时调用。记下预计结束时刻，供同一轮过渡中排队切枪时复用。
+     * 原版属性包包含服务器主手，快切时可能落后多个槽位。只在非主手部分发生变化时另行同步给本人。
+     * @since 7.5.0
      */
-    public static void onFirstPersonSheatheStarted(Player player, long durationMillis) {
-        var record = getPutAwayRecordFor(player);
-        var now = GunTime.nowMillis();
-        record.setAwaitingSheatheStart(false);
-        if (record.pendingDrawSpeedValid) {
-            record.drawSpeed = record.pendingDrawSpeed;
-            record.drawSpeedValid = true;
+    @SubscribeEvent
+    public static void syncErgonomics(TickEvent.PlayerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) {
+            return;
         }
-        // SBM 的过渡在客户端 tick 中按整毫秒判定完成，实际结束还会再晚约一 tick。
-        record.sheatheEstimatedEnd = now + Math.max(0, durationMillis) + 40L;
-        record.drawStart = Long.MIN_VALUE;
-        record.drawEnd = Long.MIN_VALUE;
+        // 等本地玩家就绪后再请求首次同步，避免登录时 RPC 方法表和玩家实体尚未初始化。
+        if (event.player.isLocalPlayer()) {
+            var animation = stateFor(event.player);
+            if (!animation.requested) {
+                animation.requested = true;
+                RPC.call(RPCTarget.toServer(), ErgonomicsAdapter::requestErgonomics);
+            }
+            return;
+        }
+        if (!(event.player instanceof ServerPlayer player)) {
+            return;
+        }
+        var state = SERVER_STATES.get(player);
+        if (state == null || !state.clientReady) {
+            return;
+        }
+        var live = player.getAttribute(GunAttributes.ERGONOMICS.get());
+        if (live == null) {
+            return;
+        }
+        if (hasChanged(live, state)) {
+            var snapshot = withoutMainHand(live, state.equipped);
+            RPC.call(RPCTarget.to(player), ErgonomicsAdapter::receiveErgonomics, player.getId(), snapshot.save());
+            state.lastSent = snapshot;
+            state.sentCount = snapshot.getModifiers().size();
+        }
     }
 
-    /**
-     * SBM 收枪过渡结束、新枪真正开始拔出时调用（主手）。从这里开始动画应使用新枪的工效。
-     */
-    public static void onFirstPersonDrawStarted(Player player) {
-        var record = getPutAwayRecordFor(player);
-        var now = GunTime.nowMillis();
-        record.setAwaitingSheatheStart(false);
-        var stack = player.getMainHandItem();
-        if (record.pendingDrawSpeedValid) {
-            record.drawSpeed = record.pendingDrawSpeed;
-            record.drawSpeedValid = true;
-        } else if (!record.drawSpeedValid) {
-            record.drawSpeed = getErgonomicsForStack(player, stack, null);
-            record.drawSpeedValid = true;
+    // 修饰符不可变，未变化时跳过属性复制和 NBT 编码。
+    private static boolean hasChanged(AttributeInstance live, ServerState state) {
+        var sent = state.lastSent;
+        if (sent == null || live.getBaseValue() != sent.getBaseValue()) {
+            return true;
         }
-        record.sheatheEstimatedEnd = Long.MIN_VALUE;
-        record.drawStart = now;
-        var rawDrawTime = getRawDrawTimeMillis(stack);
-        record.drawEnd = now + (long) (rawDrawTime / record.getDrawSpeedScale());
+        int count = 0;
+        for (var modifier : live.getModifiers()) {
+            if (!state.equipped.contains(modifier)) {
+                if (sent.getModifier(modifier.getId()) != modifier) {
+                    return true;
+                }
+                ++count;
+            }
+        }
+        return count != state.sentCount;
     }
 
-    private ErgonomicsAdapter() {
+    @RemoteCallable(flow = RPCFlow.CLIENT_TO_SERVER)
+    private static void requestErgonomics() {
+        var player = RPCContext.getSenderPlayer();
+        if (player != null) {
+            var state = SERVER_STATES.computeIfAbsent(player, ignored -> new ServerState());
+            state.clientReady = true;
+            state.lastSent = null;
+        }
+    }
+
+    @RemoteCallable(flow = RPCFlow.SERVER_TO_CLIENT)
+    private static void receiveErgonomics(int playerId, CompoundTag snapshot) {
+        if (!(ClientProxy.clientLevel().map(level -> level.getEntity(playerId)).orElse(null) instanceof Player player)) {
+            return;
+        }
+        var attribute = new AttributeInstance(GunAttributes.ERGONOMICS.get(), ignored -> {});
+        attribute.load(snapshot);
+        stateFor(player).withoutMainHand = attribute;
+    }
+
+    private static double speedFor(@Nullable AttributeInstance base, ItemStack stack) {
+        var attribute = GunAttributes.ERGONOMICS.get();
+        var result = new AttributeInstance(attribute, ignored -> {});
+        if (base != null) {
+            result.replaceFrom(base);
+        }
+        for (var modifier : stack.getAttributeModifiers(EquipmentSlot.MAINHAND).get(attribute)) {
+            // 仅在应用目标物品时遵循原版同 ID 替换规则，不修改快照。
+            result.removeModifier(modifier.getId());
+            result.addTransientModifier(modifier);
+        }
+        return result.getValue();
     }
 }

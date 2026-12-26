@@ -1,9 +1,12 @@
 package mod.chloeprime.gunsmithlib.mixin.common.minecraft;
 
+import com.google.common.collect.Multimap;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.tacz.guns.api.item.IGun;
+import mod.chloeprime.gunsmithlib.api.common.GunAttributes;
 import mod.chloeprime.gunsmithlib.common.gunpack_extension.shared.shield.ShieldBehavior;
+import mod.chloeprime.gunsmithlib.common.internal.ErgonomicsAdapter;
 import mod.chloeprime.gunsmithlib.common.internal.GunAttributeSyncState;
 import mod.chloeprime.gunsmithlib.common.internal.MobEffectForceApplicable;
 import mod.chloeprime.gunsmithlib.common.util.FloatConsumer;
@@ -15,7 +18,10 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.living.MobEffectEvent;
@@ -36,6 +42,20 @@ public abstract class MixinLivingEntity implements
         SpecialHurtable,
         GunAttributeSyncState,
         MobEffectForceApplicable {
+
+    // 第二次查询对应新装备，原版会将返回的修饰符实例直接添加到实体属性上。
+    @WrapOperation(
+            method = "collectEquipmentChanges",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/item/ItemStack;getAttributeModifiers(Lnet/minecraft/world/entity/EquipmentSlot;)Lcom/google/common/collect/Multimap;", ordinal = 1))
+    private Multimap<Attribute, AttributeModifier> trackEquippedErgonomics(
+            ItemStack stack, EquipmentSlot slot, Operation<Multimap<Attribute, AttributeModifier>> original
+    ) {
+        var modifiers = original.call(stack, slot);
+        if (slot == EquipmentSlot.MAINHAND) {
+            ErgonomicsAdapter.onEquip((LivingEntity) (Object) this, modifiers.get(GunAttributes.ERGONOMICS.get()));
+        }
+        return modifiers;
+    }
 
     // 枪盾
     @Inject(

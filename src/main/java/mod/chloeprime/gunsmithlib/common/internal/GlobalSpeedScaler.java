@@ -14,18 +14,17 @@ public class GlobalSpeedScaler {
     public static double getSpeedScale(@Nonnull LivingEntity shooter) {
         Objects.requireNonNull(shooter);
 
+        // 切枪已打断换弹，但服务端同步的换弹标记可能还没清掉。
+        if (ClientProxy.isFirstPersonPuttingAway(shooter)) {
+            return ErgonomicsAdapter.getPutAwaySpeed(shooter);
+        }
+        if (ErgonomicsAdapter.isDrawing(shooter)) {
+            return ErgonomicsAdapter.getDrawSpeed(shooter);
+        }
         var operator = IGunOperator.fromLivingEntity(shooter);
         var isReloading = operator.getSynReloadState().getStateType() != ReloadState.StateType.NOT_RELOADING;
         if (isReloading) {
             return shooter.getAttributeValue(GunAttributes.RELOAD_SPEED.get());
-        }
-        var record = ErgonomicsAdapter.getPutAwayRecordFor(shooter);
-        if (ClientProxy.isFirstPersonPuttingAway(shooter)) {
-            return record.getPutAwaySpeedScale();
-        }
-        var now = GunTime.nowMillis();
-        if (record.isDrawingAt(now)) {
-            return record.getDrawSpeedScale();
         }
         return 1;
     }
