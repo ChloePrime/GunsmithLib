@@ -237,7 +237,7 @@ public final class ErgonomicsAdapter {
         if (base != null) {
             result.replaceFrom(base);
         }
-        stack.getAttributeModifiers().forEach(EquipmentSlot.MAINHAND, (entryAttribute, modifier) -> {
+        stack.forEachModifier(EquipmentSlot.MAINHAND, (entryAttribute, modifier) -> {
             if (!Objects.equals(entryAttribute, attribute)) {
                 return;
             }
